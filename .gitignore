@@ -8,3 +8,4 @@ infra/**/*.json
 !infra/**/bicepconfig.json
 .venv/
 .demo-outputs.json
+.models.json

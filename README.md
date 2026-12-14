@@ -27,6 +27,15 @@ See [docs/architecture.md](docs/architecture.md) and [docs/design-rules.md](docs
 
 ## Quick start
 
+Everything in one command (Entra setup, gateway, demo agents, tests):
+
+```bash
+az login && az account set -s "<subscription>"
+RESOURCE_GROUP=rg-aigw-demo LOCATION=uaenorth ./scripts/up.sh
+```
+
+Or step by step:
+
 ```bash
 az login
 ./scripts/setup-entra.sh
