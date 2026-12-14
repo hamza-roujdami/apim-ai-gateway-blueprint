@@ -53,16 +53,28 @@ scene4() {
 }
 
 scene5() {
-  title "Scene 5 - Who used what: tokens per caller and model (App Insights)"
-  echo "Token metrics can take 3-5 minutes to appear."
+  title "Scene 5 - Who used what: attribution follows the identity on the token"
+  echo "Metrics can take 3-5 minutes to appear."
+  echo
+  echo "Model tokens by caller (MAF agent = its managed identity; Foundry agent = the PROJECT identity):"
   az monitor app-insights query --app "$APPINSIGHTS_APP_ID" --analytics-query '
 customMetrics
 | where timestamp > ago(1h) and name == "Total Tokens"
-| extend Caller = tostring(customDimensions["Caller"]), App = tostring(customDimensions["App"]), Model = tostring(customDimensions["Model"]), Api = tostring(customDimensions["API ID"])
-| summarize Tokens = sum(valueSum), Calls = sum(valueCount) by App, Caller, Model, Api
+| extend Caller = tostring(customDimensions["Caller"]), Model = tostring(customDimensions["Model"])
+| summarize Tokens = sum(valueSum), Calls = sum(valueCount) by Caller, Model
 | order by Tokens desc' --query 'tables[0].rows' -o table || echo "(query failed - check APPINSIGHTS_APP_ID and your access)"
-  echo "MAF agent identity:  $AGENT_IDENTITY_PRINCIPAL_ID"
-  echo "Foundry project MI:  $PROJECT_PRINCIPAL_ID"
+  echo
+  echo "MCP tool calls by caller (Foundry agent = its own AGENT identity):"
+  az monitor app-insights query --app "$APPINSIGHTS_APP_ID" --analytics-query '
+customMetrics
+| where timestamp > ago(1h) and name == "MCP Calls"
+| extend Caller = tostring(customDimensions["Caller"])
+| summarize Calls = sum(valueCount) by Caller
+| order by Calls desc' --query 'tables[0].rows' -o table || true
+  echo
+  echo "MAF agent identity:      $AGENT_IDENTITY_PRINCIPAL_ID"
+  echo "Foundry project identity: $PROJECT_PRINCIPAL_ID  (model calls of every agent in the project)"
+  echo "Foundry agent identity:   printed by scene 3     (tool calls of that one agent)"
 }
 
 if [[ $# -gt 0 ]]; then "scene$1"; exit; fi

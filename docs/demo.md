@@ -56,9 +56,9 @@ cd tests && pytest demo -v && cd ..
 
 1. **One front door.** Models and tools have one URL each, both on APIM. Apps sign in with Entra ID; there are no keys to leak or rotate.
 2. **MAF agent.** It asks about an order: the model call goes to `/openai`, the tool call goes to the MCP server, and both carry the container app's managed identity token. Then the same agent switches to the second model with one field change.
-3. **Foundry agent.** It lives in a project with **no model deployments**. Its model is `ai-gateway/<model>` (bring-your-own-model through APIM) and its tool is the same MCP server. Same governance, managed runtime.
+3. **Foundry agent.** It lives in a project with **no model deployments**. Its model is `ai-gateway/<model>` (bring-your-own-model through APIM), called with the project identity. Its tool is the same MCP server, called with the agent's own identity. Same governance, managed runtime.
 4. **Guardrails.** The gateway refuses an MCP call without a token (401) and a model it doesn't publish (403). Calling Foundry directly fails because it is private and keyless.
-5. **Who used what.** One query shows tokens by app, caller and model, for both agents, ready for chargeback.
+5. **Who used what.** Model tokens and MCP calls by caller identity. Attribution is exactly as granular as the identity on the token.
 
 ## How each piece is secured
 
@@ -66,8 +66,10 @@ cd tests && pytest demo -v && cd ..
 | --- | --- | --- | --- |
 | MAF agent → models | user-assigned MI, token for `api://<gateway-app>` | `ai-01-authenticate` (audience + role), allow-list, per-caller TPM and quota | APIM managed identity → Foundry (private endpoint) |
 | MAF agent → MCP | same token | `ai-01-authenticate`, per-caller rate limit | mock (swap in a real API + managed identity) |
-| Foundry agent → models | project MI via the `ai-gateway` ApiManagement connection (audience `api://<gateway-app>`) | same as above | same as above |
-| Foundry agent → MCP | project MI via the `orders-mcp` remote-tool connection | same as above | same as above |
+| Foundry agent → models | **project** managed identity via the `ai-gateway` API Management connection (audience `api://<gateway-app>`). Model connections offer an API key or the project managed identity, not a per-agent identity | same as above | same as above |
+| Foundry agent → MCP | **agent identity** via the `orders-mcp` remote-tool connection (`agentic-identity`). `foundry_agent.py` grants it the invoke role after creating the agent | same as above, plus an `MCP Calls` metric per caller | same as above |
+
+**What scene 5 shows:** the MAF agent appears under its own identity for models and tools. The Foundry agent's model tokens appear under the **project** identity (shared by every agent in the project), while its tool calls appear under its **own agent identity**. If a customer needs per-agent model quotas for prompt agents, use one project per agent or a hosted agent (see [design-rules.md](design-rules.md#which-identity-reaches-the-gateway)).
 
 ## If something doesn't work
 
@@ -76,8 +78,8 @@ cd tests && pytest demo -v && cd ..
 | MAF agent returns 401 from the gateway | role grant not in the token yet | wait 5–10 minutes, then restart the revision: `az containerapp revision restart` |
 | MAF agent `/ask` times out from your laptop | your IP changed | rerun `CALLER_IP=<ip> ./scripts/deploy-demo.sh` |
 | Foundry agent: 401 on the model | the connection's token audience is not `api://<gateway-app>` | in the Foundry portal, recreate the model connection: **Connections → Add → Model → Azure API Management**, base URL `<gateway>/openai`, **Managed Identity**, Audience `api://<GATEWAY_APP_ID>`, models `chat-default`, `chat-fast`, enable **Include deployment name in URL path**, API version `2024-10-21` |
-| Foundry agent: tool call fails | MCP connection missing or wrong audience | recreate `orders-mcp` (remote tool, Project Managed Identity, audience `api://<GATEWAY_APP_ID>`) |
-| MCP tool returns 401 but `tools/list` works | the backing orders API also validates the token, and the tool call did not carry it | remove `ai-01-authenticate` from `policies/apis/orders-api.xml` (the MCP server still enforces it) and redeploy |
+| Foundry agent: tool call fails with 401 | the agent identity has no invoke role yet, or the connection has the wrong audience | rerun `python demo/foundry_agent.py` (it grants the role and waits), or recreate `orders-mcp` (remote tool, agent identity, audience `api://<GATEWAY_APP_ID>`) |
+| `add-app.sh` fails for the agent identity | your account can't create app role assignments on the gateway app | ask an owner of the gateway app (or an Application Administrator) to run it |
 | Scene 5 shows nothing | metrics delay, or custom-metric dimensions not enabled in App Insights | wait 5 minutes; enable **Custom metrics with dimensions** under App Insights → Usage and estimated costs |
 
 ## What to change for a customer
@@ -88,4 +90,4 @@ cd tests && pytest demo -v && cd ..
 
 ## Verification status
 
-The demo was built against Microsoft Learn as of December 2026 and the MAF agent was tested locally against a mock gateway (models + MCP + bearer token). Two settings are **unverified until you run it**: the `audience` metadata on the ApiManagement model connection (portal fallback above), and whether MCP tool calls forward the caller's token to the backing API. The demo tests catch both.
+The demo was checked against Microsoft Learn in December 2026, and the MAF agent was tested locally against a mock gateway (models + MCP + bearer token). Confirmed in the docs: model connections authenticate with an API key or the project managed identity; MCP connections support agent identity; agent identities can hold app roles; APIM forwards request headers to MCP tool invocations. One setting stays **unverified until you run it**: the `audience` metadata on the API Management model connection created from Bicep (portal fallback above). The demo tests catch it.

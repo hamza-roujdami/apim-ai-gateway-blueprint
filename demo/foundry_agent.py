@@ -1,15 +1,23 @@
 """Foundry agent (Agent Service) - consumer #2 of the AI gateway.
 
 The agent lives in a separate "consumer" Foundry project that has NO model deployments.
-  * model  -> the project's ApiManagement connection "ai-gateway" (BYOM), model "<connection>/<name>"
-  * tools  -> the orders MCP server on APIM, through the project connection "orders-mcp"
-Both calls are made by the project's managed identity with a token for the gateway app.
+Two identities reach the gateway, on purpose:
+  * model calls -> project connection "ai-gateway" (BYOM, type API Management), authenticated
+                   with the PROJECT managed identity: model connections support an API key or the
+                   project managed identity, not a per-agent identity. Attribution = per project.
+  * tool calls  -> project connection "orders-mcp" (remote tool), authenticated with the AGENT
+                   identity (agentic-identity). Attribution = per agent.
+Every new agent gets its own Entra agent identity with no permissions. This script grants it the
+gateway invoke role right after creating the agent (scripts/add-app.sh), then runs it.
 
 Usage:  python demo/foundry_agent.py "Where is order ORD-1002?"
-Reads .env.demo (scripts/deploy-demo.sh). Uses your az login (Foundry User on the project).
+Reads .env / .env.demo / .env.entra. Uses your az login (Foundry User on the project, and rights
+to create app role assignments on the gateway app for the first run).
 """
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 from azure.ai.projects import AIProjectClient
@@ -18,8 +26,8 @@ from azure.identity import AzureCliCredential
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
-load_dotenv(ROOT / ".env.demo")
+for f in (".env", ".env.entra", ".env.demo"):
+    load_dotenv(ROOT / f)
 
 endpoint = os.environ["PROJECT_ENDPOINT"]
 model_connection = os.environ.get("MODEL_CONNECTION_NAME", "ai-gateway")
@@ -43,13 +51,29 @@ agent = project.agents.create_version(
             MCPTool(
                 server_label="orders",
                 server_url=mcp_url,
-                project_connection_id=mcp_connection_id,  # project managed identity -> gateway token
+                project_connection_id=mcp_connection_id,  # agent identity -> gateway token
                 require_approval="never",
             )
         ],
     ),
 )
 print(f"agent: {agent.name} v{agent.version}  model: {model_connection}/{model}")
+
+# The agent identity persists across versions: grant it the gateway role once.
+identity = getattr(agent, "instance_identity", None)
+agent_oid = getattr(identity, "principal_id", None) if identity else None
+if agent_oid:
+    print(f"agent identity (tool calls):     {agent_oid}")
+    print(f"project identity (model calls):  {os.environ.get('PROJECT_PRINCIPAL_ID', '?')}")
+    marker = ROOT / f".agent-granted-{agent_oid}"
+    if not marker.exists():
+        subprocess.run([str(ROOT / "scripts" / "add-app.sh"), agent_oid], check=True)
+        marker.touch()
+        wait = int(os.environ.get("AGENT_GRANT_WAIT", "120"))
+        print(f"New role grant: waiting {wait}s for it to reach tokens (set AGENT_GRANT_WAIT to change).")
+        time.sleep(wait)
+else:
+    print("!! No agent identity on this agent version: tool calls will fail with agentic-identity auth.")
 
 openai = project.get_openai_client()
 response = openai.responses.create(

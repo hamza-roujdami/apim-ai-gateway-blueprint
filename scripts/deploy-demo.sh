@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Deploys the two demo agents (consumers) on top of the gateway and onboards their identities.
 #   Consumer 1: MAF agent on Azure Container Apps (user-assigned managed identity)
-#   Consumer 2: Foundry agent in a consumer project (project managed identity, BYOM via APIM)
+#   Consumer 2: Foundry agent in a consumer project
+#     - model calls: BYOM connection with the PROJECT managed identity (the only managed-identity option for model connections)
+#     - tool calls:  MCP connection with the AGENT identity (per agent; granted by demo/foundry_agent.py after creation)
 # Prerequisites: scripts/setup-entra.sh and scripts/deploy.sh have run (.env.entra and .env exist),
 # az CLI logged in, azd >= 1.20 with the AI extension (for the MCP project connection).
 # Usage: ./scripts/deploy-demo.sh
@@ -46,23 +48,23 @@ az acr build -r "$ACR_NAME" -t maf-agent:v1 demo/maf-agent -o none
 echo ">> 3/5 Rolling out the MAF agent"
 deploy_demo "$ACR_SERVER/maf-agent:v1" 8080
 
-echo ">> 4/5 Onboarding both agent identities to the gateway (invoke role)"
+echo ">> 4/5 Onboarding the MAF agent identity and the Foundry project identity to the gateway (invoke role)"
 ./scripts/add-app.sh "$(out agentIdentityPrincipalId)"
 ./scripts/add-app.sh "$(out projectPrincipalId)"
 
 PROJECT_ENDPOINT=$(out projectEndpoint)
-echo ">> 5/5 MCP connection for the Foundry project (project managed identity -> gateway)"
+echo ">> 5/5 MCP connection for the Foundry project (agent identity -> gateway)"
 if command -v azd >/dev/null 2>&1; then
   azd ai project set "$PROJECT_ENDPOINT"
   azd ai connection create orders-mcp \
     --kind remote-tool \
     --target "$MCP_URL" \
-    --auth-type project-managed-identity \
+    --auth-type agentic-identity \
     --audience "api://$GATEWAY_APP_ID" || echo "   (connection may already exist - continuing)"
 else
   echo "!! azd not found. Create the connection in the Foundry portal instead:" >&2
   echo "   Project > Connections > Add > Model Context Protocol: target $MCP_URL," >&2
-  echo "   auth Microsoft Entra > Project Managed Identity, audience api://$GATEWAY_APP_ID, name orders-mcp" >&2
+  echo "   auth Microsoft Entra > Agent identity, audience api://$GATEWAY_APP_ID, name orders-mcp" >&2
 fi
 
 cat > .env.demo <<EOF

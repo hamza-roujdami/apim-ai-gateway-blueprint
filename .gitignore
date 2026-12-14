@@ -9,3 +9,4 @@ infra/**/*.json
 .venv/
 .demo-outputs.json
 .models.json
+.agent-granted-*
