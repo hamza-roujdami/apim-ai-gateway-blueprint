@@ -4,13 +4,9 @@ A secure-by-default blueprint for using **Azure API Management (v2 tiers) as an 
 
 > One governed front door for every model, MCP tool and agent: callers sign in with Entra ID, every request runs the same 7 policy steps, and APIM reaches private backends with its managed identity.
 
-## Why this repo
+## Architecture
 
-| Existing assets | This blueprint |
-| --- | --- |
-| [AI gateway labs](https://github.com/Azure-Samples/ai-gateway) teach one feature at a time | One opinionated, production-shaped design |
-| [AI Hub Gateway / Citadel](https://aka.ms/ai-hub-gateway) is a full landing-zone accelerator | Small enough to read in an hour and tailor per customer |
-| Diagrams customers sign off | **Tests** that prove each design rule in the deployed environment |
+![Enterprise AI gateway on Azure API Management](docs/images/architecture.svg)
 
 ## What you get (v1)
 
