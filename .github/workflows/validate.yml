@@ -1,0 +1,41 @@
+name: validate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Bicep
+        run: az bicep install && az bicep version
+      - name: Build and lint main.bicep
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+      - name: Build parameters file
+        env:
+          GATEWAY_APP_ID: 00000000-0000-0000-0000-000000000000
+          MODEL_NAME: example-model
+          MODEL_VERSION: '1'
+        run: az bicep build-params --file infra/main.bicepparam --stdout > /dev/null
+
+  scripts-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shellcheck scripts
+        run: shellcheck -S error scripts/*.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: pip install -r tests/requirements.txt
+      - name: Collect conformance tests
+        working-directory: tests
+        run: pytest --collect-only -q

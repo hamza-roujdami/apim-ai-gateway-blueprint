@@ -1,0 +1,20 @@
+<fragment>
+	<!--
+	  Step 2 - Authorize
+	  Only stable model names published on the gateway can be called.
+	  Requires named values: allowed-deployments (comma-separated)
+	  Produces variables: deploymentId
+	-->
+	<set-variable name="deploymentId" value="@(context.Request.MatchedParameters.GetValueOrDefault("deployment-id", ""))" />
+	<choose>
+		<when condition="@(!"{{allowed-deployments}}".Split(',').Select(d => d.Trim()).Contains((string)context.Variables["deploymentId"]))">
+			<return-response>
+				<set-status code="403" reason="Forbidden" />
+				<set-header name="Content-Type" exists-action="override">
+					<value>application/json</value>
+				</set-header>
+				<set-body>{"error":{"code":"ModelNotAllowed","message":"This model name is not published on the AI gateway."}}</set-body>
+			</return-response>
+		</when>
+	</choose>
+</fragment>

@@ -1,0 +1,10 @@
+<fragment>
+	<!--
+	  Step 6 - Route
+	  Gateway authenticates to Foundry with its managed identity (no keys) and sends traffic to the
+	  priority pool (circuit breaker per backend). Any caller-supplied key is stripped.
+	-->
+	<set-header name="api-key" exists-action="delete" />
+	<authentication-managed-identity resource="https://cognitiveservices.azure.com" />
+	<set-backend-service backend-id="foundry-pool" />
+</fragment>

@@ -1,0 +1,14 @@
+<fragment>
+	<!--
+	  Step 7 - Observe
+	  Token metrics to Application Insights (namespace ai-gateway) for chargeback and dashboards.
+	  No PII in dimensions: object ids and app ids only.
+	  Requires variables: callerId, callerApp, deploymentId
+	-->
+	<llm-emit-token-metric namespace="ai-gateway">
+		<dimension name="Caller" value="@((string)context.Variables["callerId"])" />
+		<dimension name="App" value="@((string)context.Variables["callerApp"])" />
+		<dimension name="Model" value="@((string)context.Variables["deploymentId"])" />
+		<dimension name="API ID" />
+	</llm-emit-token-metric>
+</fragment>

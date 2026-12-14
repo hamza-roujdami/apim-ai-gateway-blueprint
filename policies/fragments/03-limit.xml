@@ -1,0 +1,10 @@
+<fragment>
+	<!--
+	  Step 3 - Limit
+	  Per-caller tokens per minute (429) and monthly token quota (403).
+	  Note: with stream=true tokens are estimated; concurrent requests can briefly overshoot.
+	  Requires named values: tpm-per-caller, monthly-token-quota
+	  Requires variables: callerId
+	-->
+	<llm-token-limit counter-key="@((string)context.Variables["callerId"])" tokens-per-minute="{{tpm-per-caller}}" token-quota="{{monthly-token-quota}}" token-quota-period="Monthly" estimate-prompt-tokens="false" remaining-tokens-header-name="x-ai-remaining-tokens" remaining-quota-tokens-header-name="x-ai-remaining-quota-tokens" tokens-consumed-header-name="x-ai-tokens-consumed" />
+</fragment>

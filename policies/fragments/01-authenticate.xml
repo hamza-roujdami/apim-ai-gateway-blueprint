@@ -1,0 +1,23 @@
+<fragment>
+	<!--
+	  Step 1 - Authenticate (+ role check)
+	  Requires named values: tenant-id, gateway-app-id, gateway-audience-uri, gateway-invoke-role
+	  Produces variables: jwt, callerId (Entra object id), callerApp (client app id)
+	-->
+	<validate-azure-ad-token tenant-id="{{tenant-id}}" header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized: an Entra ID token for the AI gateway with the invoke role is required" output-token-variable-name="jwt">
+		<audiences>
+			<audience>{{gateway-audience-uri}}</audience>
+			<audience>{{gateway-app-id}}</audience>
+		</audiences>
+		<required-claims>
+			<claim name="roles" match="any">
+				<value>{{gateway-invoke-role}}</value>
+			</claim>
+		</required-claims>
+	</validate-azure-ad-token>
+	<set-variable name="callerId" value="@(((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("oid", "unknown"))" />
+	<set-variable name="callerApp" value="@{
+        var t = (Jwt)context.Variables["jwt"];
+        return t.Claims.GetValueOrDefault("azp", t.Claims.GetValueOrDefault("appid", "unknown"));
+    }" />
+</fragment>

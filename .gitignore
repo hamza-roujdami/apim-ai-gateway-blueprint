@@ -1,0 +1,9 @@
+.env
+.env.*
+.deploy-outputs.json
+__pycache__/
+.pytest_cache/
+*.pyc
+infra/**/*.json
+!infra/**/bicepconfig.json
+.venv/

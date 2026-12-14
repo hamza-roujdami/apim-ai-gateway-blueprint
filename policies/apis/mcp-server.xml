@@ -1,0 +1,24 @@
+<policies>
+	<!--
+	  MCP server profile (apply manually in v1 - automated in v1.1, see docs/roadmap.md)
+	  Apply at the MCP server scope: APIM > APIs > MCP Servers > <server> > Policies.
+	  Rules for MCP in APIM:
+	   - never read context.Response.Body here (it buffers the stream and breaks MCP)
+	   - keep payload logging at 0 bytes at global scope
+	   - MCP servers are not supported in APIM workspaces
+	-->
+	<inbound>
+		<base />
+		<include-fragment fragment-id="ai-01-authenticate" />
+		<rate-limit-by-key calls="60" renewal-period="60" counter-key="@((string)context.Variables["callerId"])" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+	</outbound>
+	<on-error>
+		<base />
+	</on-error>
+</policies>

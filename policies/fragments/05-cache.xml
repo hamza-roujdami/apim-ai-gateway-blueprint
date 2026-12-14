@@ -1,0 +1,11 @@
+<fragment>
+	<!--
+	  Step 5 - Cache (NOT deployed in v1 - see docs/roadmap.md)
+	  Needs an external cache (Azure Managed Redis with RediSearch) and an embeddings backend.
+	  Use only for workloads where reusing an answer for a similar prompt is acceptable.
+	  Lookup goes in <inbound>, store goes in <outbound>.
+	-->
+	<llm-semantic-cache-lookup score-threshold="0.05" embeddings-backend-id="embeddings" embeddings-backend-auth="system-assigned">
+		<vary-by>@((string)context.Variables["callerApp"])</vary-by>
+	</llm-semantic-cache-lookup>
+</fragment>

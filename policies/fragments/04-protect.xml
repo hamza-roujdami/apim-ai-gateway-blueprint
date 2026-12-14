@@ -1,0 +1,15 @@
+<fragment>
+	<!--
+	  Step 4 - Protect (optional, CONTENT_SAFETY=true)
+	  Requires backend "content-safety" with Managed identity credentials (resource https://cognitiveservices.azure.com)
+	  and the APIM identity holding Cognitive Services User on the Content Safety account.
+	-->
+	<llm-content-safety backend-id="content-safety" shield-prompt="true">
+		<categories output-type="EightSeverityLevels">
+			<category name="Hate" threshold="4" />
+			<category name="Sexual" threshold="4" />
+			<category name="SelfHarm" threshold="4" />
+			<category name="Violence" threshold="4" />
+		</categories>
+	</llm-content-safety>
+</fragment>
