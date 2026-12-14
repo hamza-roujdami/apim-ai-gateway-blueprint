@@ -43,4 +43,5 @@ if [[ "$PRIVATE_INGRESS" == "true" ]]; then
   echo "   Runtime tests must now run from inside the VNet (or a peered network)."
 fi
 
-echo ">> Next: pip install -r tests/requirements.txt && pytest tests/conformance -v"
+echo ">> Next: pip install -r tests/requirements.txt && (cd tests && pytest conformance -v)"
+echo ">> Demo agents (optional): ./scripts/deploy-demo.sh  - see docs/demo.md"

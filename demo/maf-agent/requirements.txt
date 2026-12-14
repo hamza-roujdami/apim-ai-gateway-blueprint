@@ -1,0 +1,6 @@
+agent-framework-core==1.27.0
+agent-framework-openai==1.18.2
+azure-identity>=1.19
+tenacity>=8.2
+fastapi>=0.115
+uvicorn[standard]>=0.30

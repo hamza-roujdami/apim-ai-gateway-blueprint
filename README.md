@@ -8,12 +8,14 @@ A secure-by-default blueprint for using **Azure API Management (v2 tiers) as an 
 
 ![Enterprise AI gateway on Azure API Management](docs/images/architecture.svg)
 
-## What you get (v1)
+## What you get (v1.1)
 
 - **Infra (Bicep):** APIM Standard v2 / Premium v2, VNet integration, private Foundry with keys disabled, private DNS, optional private ingress and Content Safety, App Insights + Log Analytics.
 - **Policy pipeline as fragments:** `1 Authenticate → 2 Authorize → 3 Limit → 4 Protect → 6 Route → 7 Observe` (step 5 cache on the roadmap).
+- **Backends:** two models behind stable names in a pool with circuit breakers, plus an **MCP server** (sample orders API exposed as MCP tools) governed by the same identity and limits.
 - **Identity:** Entra app registration with an `AIGateway.Invoke` role; onboarding an app is one script.
 - **Conformance tests:** runtime + configuration + observability checks mapped to the design rules.
+- **Demo kit:** a MAF agent on Container Apps and a Foundry agent, both using the gateway for models *and* tools, with a five-scene script.
 - **CI:** Bicep build/lint, shellcheck and test collection on every push.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/design-rules.md](docs/design-rules.md).
@@ -29,6 +31,21 @@ pip install -r tests/requirements.txt && cd tests && pytest -v
 ```
 
 Full steps, variables and options: [docs/deploy.md](docs/deploy.md).
+
+## Demo: two agents, two models, one MCP server
+
+```bash
+export MODEL2_NAME=<smaller model> MODEL2_VERSION=<version>   # before ./scripts/deploy.sh
+./scripts/deploy-demo.sh
+pip install -r demo/requirements.txt && ./demo/run-demo.sh
+```
+
+| Consumer | Identity | Models | Tools |
+| --- | --- | --- | --- |
+| MAF agent on Container Apps | user-assigned managed identity | gateway `/openai` (both models) | orders MCP server on APIM |
+| Foundry agent (Agent Service) | project managed identity | gateway as BYOM connection | orders MCP server on APIM |
+
+Walkthrough and talk track: [docs/demo.md](docs/demo.md).
 
 ## Calling the gateway
 
@@ -47,15 +64,17 @@ print(client.chat.completions.create(model="chat-default", messages=[{"role": "u
 ## Repository layout
 
 ```
-infra/                Bicep: main + modules (apim, network, foundry, contentsafety, monitoring, ai api)
+infra/                Bicep: main + modules (apim, network, foundry, contentsafety, monitoring, ai api, mcp); demo.bicep
 policies/fragments/   the 7 pipeline steps, one fragment each
-policies/apis/        API policies composing the fragments (models; MCP and A2A profiles)
-scripts/              setup-entra, deploy, add-app, destroy
+policies/apis/        API policies composing the fragments (models, MCP server, orders sample, A2A profile)
+scripts/              setup-entra, deploy, deploy-demo, add-app, destroy
+demo/                 MAF agent (Container Apps), Foundry agent script, run-demo.sh
 tests/conformance/    runtime, config and observability tests
+tests/demo/           MCP, second model and agent checks
 tests/load/           k6 load test
 docs/                 architecture, design rules, deploy guide, roadmap
 ```
 
 ## Status
 
-v1 covers **models**. MCP and A2A profiles are included as policies to apply manually; automated deployment and tests are planned for v1.1 ([roadmap](docs/roadmap.md)).
+v1.1 covers **models and MCP**, with a demo kit for both agent styles. The A2A profile is included as a policy to apply manually ([roadmap](docs/roadmap.md)).

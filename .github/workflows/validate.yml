@@ -18,6 +18,8 @@ jobs:
         run: az bicep install && az bicep version
       - name: Build and lint main.bicep
         run: az bicep build --file infra/main.bicep --stdout > /dev/null
+      - name: Build and lint demo.bicep
+        run: az bicep build --file infra/demo.bicep --stdout > /dev/null
       - name: Build parameters file
         env:
           GATEWAY_APP_ID: 00000000-0000-0000-0000-000000000000
@@ -30,12 +32,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shellcheck scripts
-        run: shellcheck -S error scripts/*.sh
+        run: shellcheck -S error scripts/*.sh demo/*.sh
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install test dependencies
         run: pip install -r tests/requirements.txt
-      - name: Collect conformance tests
+      - name: Collect conformance and demo tests
         working-directory: tests
         run: pytest --collect-only -q
+      - name: Check demo Python compiles
+        run: python -m py_compile demo/foundry_agent.py demo/maf-agent/app.py
+      - name: Build MAF agent image
+        run: docker build -q -t maf-agent:ci demo/maf-agent

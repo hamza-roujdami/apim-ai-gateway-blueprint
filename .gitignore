@@ -7,3 +7,4 @@ __pycache__/
 infra/**/*.json
 !infra/**/bicepconfig.json
 .venv/
+.demo-outputs.json

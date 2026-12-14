@@ -1,0 +1,55 @@
+<policies>
+	<!--
+	  Sample backing API for the orders MCP server. Returns mock data from inside APIM.
+	  To use a real API: set the API's serviceUrl, delete the return-response blocks,
+	  and add authentication-managed-identity for the backend.
+	-->
+	<inbound>
+		<base />
+		<include-fragment fragment-id="ai-01-authenticate" />
+		<choose>
+			<when condition="@(context.Operation.Id == "get-order")">
+				<return-response>
+					<set-status code="200" reason="OK" />
+					<set-header name="Content-Type" exists-action="override">
+						<value>application/json</value>
+					</set-header>
+					<set-body>@{
+                        var id = context.Request.MatchedParameters.GetValueOrDefault("orderId", "ORD-1001").ToUpperInvariant();
+                        var known = new [] { "ORD-1001", "ORD-1002", "ORD-1003" };
+                        if (!known.Contains(id)) {
+                            return new JObject(new JProperty("orderId", id), new JProperty("found", false)).ToString();
+                        }
+                        var status = id == "ORD-1001" ? "shipped" : (id == "ORD-1002" ? "processing" : "delivered");
+                        var eta = id == "ORD-1001" ? "2 business days" : (id == "ORD-1002" ? "5 business days" : "delivered");
+                        return new JObject(
+                            new JProperty("orderId", id),
+                            new JProperty("found", true),
+                            new JProperty("status", status),
+                            new JProperty("delivery", eta),
+                            new JProperty("items", new JArray("Surface Laptop 7", "USB-C dock"))
+                        ).ToString();
+                    }</set-body>
+				</return-response>
+			</when>
+			<otherwise>
+				<return-response>
+					<set-status code="200" reason="OK" />
+					<set-header name="Content-Type" exists-action="override">
+						<value>application/json</value>
+					</set-header>
+					<set-body>{"orders":[{"orderId":"ORD-1001","status":"shipped","total":"AED 6,450"},{"orderId":"ORD-1002","status":"processing","total":"AED 1,120"},{"orderId":"ORD-1003","status":"delivered","total":"AED 389"}]}</set-body>
+				</return-response>
+			</otherwise>
+		</choose>
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+	</outbound>
+	<on-error>
+		<base />
+	</on-error>
+</policies>

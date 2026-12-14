@@ -93,3 +93,19 @@ def test_no_payload_logging_at_global_scope(rg):
         for direction in ("request", "response"):
             body = (((props.get(side) or {}).get(direction) or {}).get("body") or {})
             assert body.get("bytes", 0) == 0, f"{side}.{direction} logs {body.get('bytes')} bytes"
+
+
+def test_mcp_servers_require_gateway_auth(apim):
+    """Rule: every MCP server on the gateway authenticates callers like the models API."""
+    base = f"https://management.azure.com{apim['id']}"
+    apis = az_json("rest", "--method", "GET", "--uri",
+                   f"{base}/apis?api-version=2025-09-01-preview&$filter=type eq 'mcp'")
+    servers = [a["name"] for a in apis.get("value", [])]
+    if not servers:
+        pytest.skip("no MCP servers published")
+    for name in servers:
+        policy = az_json("rest", "--method", "GET", "--uri",
+                         f"{base}/apis/{name}/policies/policy?api-version=2025-09-01-preview&format=rawxml")
+        value = policy["properties"]["value"]
+        assert "ai-01-authenticate" in value or "validate-azure-ad-token" in value, name
+        assert "context.Response.Body" not in value, f"{name}: never buffer MCP responses"

@@ -1,7 +1,9 @@
 <policies>
 	<!--
-	  MCP server profile (apply manually in v1 - automated in v1.1, see docs/roadmap.md)
-	  Apply at the MCP server scope: APIM > APIs > MCP Servers > <server> > Policies.
+	  MCP server profile - deployed on the sample orders MCP server (infra/modules/apim-mcp.bicep).
+	  Reuse it on any MCP server you put behind the gateway (APIM > APIs > MCP Servers > Policies).
+	  Same identity model as the models API: Entra token for the gateway app + invoke role,
+	  per-caller rate limit on the caller's object id.
 	  Rules for MCP in APIM:
 	   - never read context.Response.Body here (it buffers the stream and breaks MCP)
 	   - keep payload logging at 0 bytes at global scope

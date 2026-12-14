@@ -26,6 +26,10 @@ Choose a name, version and SKU (`Standard` = regional processing, `DataZoneStand
 | `MODEL_SKU` | `GlobalStandard` | `Standard` for in-region processing |
 | `MODEL_CAPACITY` | `10` | Thousands of TPM |
 | `MODEL_DEPLOYMENT_NAME` | `chat-default` | Stable name apps call |
+| `MODEL2_NAME`, `MODEL2_VERSION` | (empty) | Optional second model on the same account (needed for the demo's two-model scene) |
+| `MODEL2_DEPLOYMENT_NAME` | `chat-fast` | Its stable name |
+| `MODEL2_SKU`, `MODEL2_CAPACITY` | `GlobalStandard`, `10` | |
+| `ORDERS_MCP` | `true` | Publish the sample orders MCP server (mock REST API exposed as MCP tools) |
 | `APIM_SKU` | `StandardV2` | `BasicV2` (dev, no VNet), `StandardV2`, `PremiumV2` |
 | `PRIVATE_BACKENDS` | `true` | VNet integration + private Foundry |
 | `PRIVATE_INGRESS` | `false` | Private endpoint on APIM, then public access disabled |
@@ -83,6 +87,10 @@ The app requests a token for `api://<GATEWAY_APP_ID>/.default` and calls `<GATEW
 ```bash
 ./scripts/destroy.sh
 ```
+
+## 7. Demo agents (optional)
+
+Two agents that use the gateway for both models and tools: see [demo.md](demo.md).
 
 ## Known v1 notes
 

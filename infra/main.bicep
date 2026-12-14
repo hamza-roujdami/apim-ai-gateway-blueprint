@@ -1,5 +1,5 @@
 // =============================================================================
-// APIM AI Gateway Blueprint - v1 (models)
+// APIM AI Gateway Blueprint - v1.1 (models + MCP)
 // Consumers -> APIM (Standard v2 / Premium v2) -> private Foundry backends
 // See docs/architecture.md for the full picture.
 // =============================================================================
@@ -42,6 +42,16 @@ param modelDeploymentName string = 'chat-default'
 param modelSku string = 'GlobalStandard'
 param modelCapacity int = 10
 
+@description('Optional second model (e.g. a smaller, cheaper one) published under its own stable name. Empty = skip.')
+param model2Name string = ''
+param model2Version string = ''
+param model2DeploymentName string = 'chat-fast'
+param model2Sku string = 'GlobalStandard'
+param model2Capacity int = 10
+
+@description('Publish a sample MCP server (orders REST API exposed as MCP tools) governed by the gateway.')
+param deployOrdersMcp bool = true
+
 @description('Extra OpenAI-compatible Foundry/Azure OpenAI backends for the pool, e.g. a PAYG account in a 2nd region: [{ name, url, priority, weight }]. The APIM identity needs Cognitive Services OpenAI User on each.')
 param additionalBackends array = []
 
@@ -59,7 +69,7 @@ param applyContentSafetyPolicy bool = false
 
 param tags object = {
   workload: 'apim-ai-gateway'
-  blueprint: 'v1'
+  blueprint: 'v1.1'
 }
 
 var suffix = uniqueString(resourceGroup().id)
@@ -72,6 +82,16 @@ var names = {
   appi: '${prefix}-appi-${suffix}'
 }
 var useVnet = privateBackends && apimSku != 'BasicV2'
+var extraDeployments = empty(model2Name) ? [] : [
+  {
+    name: model2DeploymentName
+    model: model2Name
+    version: model2Version
+    sku: model2Sku
+    capacity: model2Capacity
+  }
+]
+var publishedModels = concat([ modelDeploymentName ], map(extraDeployments, d => d.name))
 
 module monitoring 'modules/monitoring.bicep' = {
   name: 'monitoring'
@@ -120,6 +140,7 @@ module foundry 'modules/foundry.bicep' = {
     deploymentName: modelDeploymentName
     deploymentSku: modelSku
     deploymentCapacity: modelCapacity
+    extraDeployments: extraDeployments
     apimPrincipalId: apim.outputs.principalId
     peSubnetId: useVnet ? network!.outputs.peSubnetId : ''
     dnsZoneIds: useVnet ? [
@@ -174,11 +195,19 @@ module aiApi 'modules/apim-ai-api.bicep' = {
     tenantId: tenant().tenantId
     gatewayAppId: gatewayAppId
     gatewayInvokeRole: gatewayInvokeRole
-    allowedDeployments: modelDeploymentName
+    allowedDeployments: join(publishedModels, ',')
     tpmPerCaller: tpmPerCaller
     monthlyTokenQuota: monthlyTokenQuota
     contentSafetyEndpoint: enableContentSafety ? contentSafety!.outputs.endpoint : ''
     applyContentSafetyPolicy: enableContentSafety && applyContentSafetyPolicy
+  }
+}
+
+module ordersMcp 'modules/apim-mcp.bicep' = if (deployOrdersMcp) {
+  name: 'ordersMcp'
+  params: {
+    apimName: apim.outputs.name
+    authFragmentReady: aiApi.outputs.apiPath
   }
 }
 
@@ -188,6 +217,10 @@ output gatewayUrl string = '${apim.outputs.gatewayUrl}/openai'
 output foundryName string = foundry.outputs.name
 output foundryEndpoint string = foundry.outputs.openAiEndpoint
 output modelDeploymentName string = modelDeploymentName
+output modelDeployments string = join(publishedModels, ',')
+output mcpUrl string = deployOrdersMcp ? '${apim.outputs.gatewayUrl}/${ordersMcp!.outputs.mcpPath}/mcp' : ''
+output gatewayBaseUrl string = apim.outputs.gatewayUrl
+output logAnalyticsName string = names.law
 output appInsightsName string = monitoring.outputs.appInsightsName
 output appInsightsAppId string = monitoring.outputs.appInsightsAppId
 output privateBackends bool = useVnet
