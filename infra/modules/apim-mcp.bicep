@@ -28,12 +28,15 @@ resource ordersApi 'Microsoft.ApiManagement/service/apis@2025-09-01-preview' = {
   }
 }
 
+var getOrderDescription = 'Get the status, items and expected delivery date of one order by its order id (for example ORD-1001).'
+var listOrdersDescription = 'List the most recent orders with their id, status and total.'
+
 resource getOrder 'Microsoft.ApiManagement/service/apis/operations@2025-09-01-preview' = {
   parent: ordersApi
   name: 'get-order'
   properties: {
     displayName: 'getOrderStatus'
-    description: 'Get the status, items and expected delivery date of one order by its order id (for example ORD-1001).'
+    description: getOrderDescription
     method: 'GET'
     urlTemplate: '/orders/{orderId}'
     templateParameters: [
@@ -52,7 +55,7 @@ resource listOrders 'Microsoft.ApiManagement/service/apis/operations@2025-09-01-
   name: 'list-orders'
   properties: {
     displayName: 'listRecentOrders'
-    description: 'List the most recent orders with their id, status and total.'
+    description: listOrdersDescription
     method: 'GET'
     urlTemplate: '/orders'
   }
@@ -82,8 +85,8 @@ resource mcpServer 'Microsoft.ApiManagement/service/apis@2025-09-01-preview' = {
 }
 
 var tools = [
-  { name: 'getOrderStatus', op: getOrder.name, description: getOrder.properties.description }
-  { name: 'listRecentOrders', op: listOrders.name, description: listOrders.properties.description }
+  { name: 'getOrderStatus', op: 'get-order', description: getOrderDescription }
+  { name: 'listRecentOrders', op: 'list-orders', description: listOrdersDescription }
 ]
 
 resource mcpTools 'Microsoft.ApiManagement/service/apis/tools@2025-09-01-preview' = [for t in tools: {
@@ -94,6 +97,10 @@ resource mcpTools 'Microsoft.ApiManagement/service/apis/tools@2025-09-01-preview
     description: t.description
     operationId: resourceId('Microsoft.ApiManagement/service/apis/operations', apimName, ordersApi.name, t.op)
   }
+  dependsOn: [
+    getOrder
+    listOrders
+  ]
 }]
 
 resource mcpPolicy 'Microsoft.ApiManagement/service/apis/policies@2025-09-01-preview' = {
