@@ -1,8 +1,13 @@
 # APIM AI Gateway Blueprint
 
-A secure-by-default blueprint for using **Azure API Management (v2 tiers) as an enterprise AI gateway**, with **conformance tests** that prove the design holds in a real subscription.
+**Turn Azure API Management into the governed front door for every model, MCP tool and agent your teams build — and prove it's secure in your own subscription.**
 
-> One governed front door for every model, MCP tool and agent: callers sign in with Entra ID, every request runs the same 7 policy steps, and APIM reaches private backends with its managed identity.
+This blueprint deploys APIM (v2 tiers) as an enterprise AI gateway, secure by default:
+
+- **No keys, anywhere.** Apps and agents sign in with Entra ID; APIM reaches private Foundry backends with its own managed identity.
+- **One policy pipeline for everything.** Every request is authenticated, checked against an allow-list, limited per caller, optionally screened by Content Safety, routed with failover, and measured.
+- **Proof, not promises.** Conformance tests run against the deployed gateway and check it against the design rules.
+- **Ready to show.** A demo kit with a MAF agent and a Foundry agent using the gateway for both models and tools.
 
 ## Architecture
 
